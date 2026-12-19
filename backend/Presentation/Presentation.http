@@ -1,6 +1,58 @@
-@Presentation_HostAddress = http://localhost:5163
+### Requests for the Visual Studio / VS Code / Rider HTTP client.
+### Run the "https" profile first. The refresh token is an HttpOnly cookie: the HTTP client stores
+### it from /login and sends it back automatically to /refresh and /logout.
 
-GET {{Presentation_HostAddress}}/weatherforecast/
-Accept: application/json
+@baseUrl = https://localhost:7296
+
+### Register
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "ChangeMe123",
+  "phoneNumber": "+213555000000",
+  "imgProfile": "https://example.com/avatars/jane.png"
+}
+
+### Login (copy "accessToken" from the response into @accessToken below)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jane@example.com",
+  "password": "ChangeMe123"
+}
 
 ###
+@accessToken = paste-access-token-here
+
+### Refresh: rotates the refresh token cookie and returns a new access token
+POST {{baseUrl}}/api/auth/refresh
+
+### List my active sessions (devices)
+GET {{baseUrl}}/api/auth/sessions
+Authorization: Bearer {{accessToken}}
+
+### Revoke one session (sessionId from the list above)
+DELETE {{baseUrl}}/api/auth/sessions/paste-session-id-here
+Authorization: Bearer {{accessToken}}
+
+### Change password: revokes ALL sessions, returns a new access token + sets a new refresh cookie
+POST {{baseUrl}}/api/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "ChangeMe123",
+  "newPassword": "NewPass456"
+}
+
+### Logout (current session)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
+
+### Logout from all devices
+POST {{baseUrl}}/api/auth/logout?allDevices=true
+Authorization: Bearer {{accessToken}}

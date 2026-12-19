@@ -1,9 +1,11 @@
-﻿
-namespace Domain.Models
+namespace Domain.Models;
+
+/// <summary>
+/// Audit dates shared by the business tables.
+/// </summary>
+public class BaseEntity
 {
-    public class BaseEntity
-    {
-        public DateTime CreatedAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
-    }
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
 }

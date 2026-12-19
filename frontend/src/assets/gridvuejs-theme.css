@@ -1,0 +1,109 @@
+/*
+ * gridvuejs: its stylesheet, the Font Awesome classes its icons use (fa-solid fa-...), and a theme
+ * that matches the app. Wrap the grid in an element with the class "app-grid".
+ * - The package's "./style.css" export points to a missing file, so dist/style.css is imported by path.
+ * - Its texts ("N total rows", "items per page") are English only: the theme hides them.
+ */
+@import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
+@import '@fortawesome/fontawesome-free/css/solid.min.css';
+@import '@fortawesome/fontawesome-free/css/regular.min.css';
+@import '../../node_modules/gridvuejs/dist/style.css';
+
+.app-grid {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* Fill the wrapper (the grid sets height: 100% inline). */
+.app-grid .t-sticky-wrap {
+  flex: 1 1 auto;
+  height: auto !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--card);
+}
+
+.app-grid .t-sticky {
+  font-size: 0.875rem;
+}
+
+.app-grid .t-header {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: start;
+}
+
+.app-grid .t-sticky td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+  text-align: start;
+}
+
+.app-grid .t-sticky tbody tr:nth-child(2n):not(.selectedRow):not(.group-row),
+.app-grid .t-sticky tbody tr:nth-child(odd):not(.selectedRow):not(.group-row) {
+  background-color: var(--card);
+}
+
+.app-grid .t-sticky tbody tr:hover:not(.group-row) td {
+  background: var(--muted);
+}
+
+.app-grid .selectedRow {
+  background-color: oklch(0.97 0.025 250) !important;
+}
+
+.app-grid .t-th-dots {
+  opacity: 0.45;
+}
+
+/* English-only texts: selection counter and the page-size picker (page size stays 10). */
+.app-grid .selectionRows,
+.app-grid .t-page-size-container {
+  display: none;
+}
+
+.app-grid .t-footer-container {
+  padding: 0.375rem 0.75rem;
+  border-color: var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--card);
+  font-size: 0.75rem;
+}
+
+.app-grid .t-footer-pagination {
+  gap: 0.5rem;
+}
+
+.app-grid .t-change-page,
+.app-grid .t-page-number-item {
+  color: var(--foreground);
+}
+
+.app-grid .t-page-number-item {
+  min-width: 1.75rem;
+  padding: 0.25rem;
+  text-align: center;
+}
+
+.app-grid .t-page-number-item-selected {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground) !important;
+}
+
+/* Right-to-left: point the pagination arrows the other way and swap the header icon spacing. */
+[dir='rtl'] .app-grid .t-footer-pagination .fa-solid {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .app-grid .spaceInLeft,
+[dir='rtl'] .app-grid .t-th-dots {
+  margin-right: 0.5em;
+  margin-left: 0;
+}

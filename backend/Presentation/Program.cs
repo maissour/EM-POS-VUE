@@ -1,128 +1,85 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
+using Presentation.Extensions;
+using Presentation.Middleware;
+using Presentation.OpenApi;
 using Repository;
-using Repository.Data;
-using Repository.Models;
+using Repository.Interface;
+using Scalar.AspNetCore;
+using Service;
+using Service.Application;
+using Service.Interface;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ---------------------------------------------------------------- Layers
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is missing from appsettings.json.");
 
+builder.Services.AddRepository(connectionString, builder.Environment.ContentRootPath); // Repository: EF Core + SQLite
+builder.Services.AddServices();                                                         // Service: business logic
+builder.Services.AddEmail(builder.Configuration, builder.Environment);                  // password reset + email sending
+
+// Users (Settings > Users and Edit user, SUPERADMIN only)
+builder.Services.AddScoped<IUsersRepository, UsersRepository>();
+builder.Services.AddScoped<IUsersService, UsersService>();
+
+// Suppliers
+builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
+builder.Services.AddScoped<ISupplierService, SupplierService>();
+
+// Clients
+builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<IClientService, ClientService>();
+
+// Products
+builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IProductService, ProductService>();
+
+// Purchases
+builder.Services.AddScoped<IPurchasesRepository, PurchasesRepository>();
+builder.Services.AddScoped<IPurchasesService, PurchasesService>();
+
+// Sales
+builder.Services.AddScoped<ISalesRepository, SalesRepository>();
+builder.Services.AddScoped<ISalesService, SalesService>();
+
+// Home
+builder.Services.AddScoped<IHomeRepository, HomeRepository>();
+builder.Services.AddScoped<IHomeService, HomeService>();
+
+// Services (the till and repair jobs)
+builder.Services.AddScoped<IServicesRepository, ServicesRepository>();
+builder.Services.AddScoped<IServicesService, ServicesService>();
+
+// ---------------------------------------------------------------- Security
+builder.Services.AddJwtAuthentication(builder.Configuration); // JWT bearer + fallback "must be authenticated" policy
+builder.Services.AddAuthRateLimiting(builder.Configuration);  // per-IP limits on auth endpoints (RateLimiting section)
+builder.Services.AddApiCors(builder.Configuration);           // Cors:AllowedOrigins
+
+// ---------------------------------------------------------------- Web API
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-// Configure database connection
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    options.UseSqlite(connectionString, b => b.MigrationsAssembly("Repository"));
-});
-// Configure Identity with Cookie Authentication
-builder.Services.AddIdentity<User, IdentityRole>(options =>
-{
-    options.Password.RequireDigit = true;
-    options.Password.RequiredLength = 6;
-    options.Password.RequireUppercase = false;
-    options.Password.RequireNonAlphanumeric = false;
-})
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
-
-// Configure Cookie settings
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax; // Allow cookies to be sent in cross-origin requests from your frontend
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always; // Use HTTPS
-    options.LoginPath = "/api/Auth/login"; // API endpoint for login
-    options.LogoutPath = "/api/Auth/logout"; // API endpoint for logout
-    options.AccessDeniedPath = "/api/Auth/forbidden"; // Endpoint when access is denied
-    options.SlidingExpiration = false; // Refresh cookie expiration on each request
-    options.ExpireTimeSpan = TimeSpan.FromDays(1);
-});
-
-// Enable authentication and authorization
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie();
-
-builder.Services.AddAuthorization();
-
-var allowSpecificOrigins = "allowSpecificOrigins";
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("allowSpecificOrigins",
-        policy =>
-        {
-            policy.WithOrigins("http://localhost:5173") // Replace with your Vue.js frontend URL
-                  .AllowCredentials() // Important for cookies!
-                  .AllowAnyMethod()
-                  .AllowAnyHeader();
-        });
-});
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseExceptionHandler(); // RFC 7807 problem details, no stack traces
+    app.UseHsts();
 }
-using (var scope = app.Services.CreateScope())
-{
-    var service = scope.ServiceProvider;
-    using (var context = new ApplicationDbContext(service.GetRequiredService<DbContextOptions<ApplicationDbContext>>()))
-    {
-        var roleManager = service.GetRequiredService<RoleManager<IdentityRole>>();
-        var roles = new[] { "SuperAdmin", "Admin", "User" };
-        foreach (var role in roles)
-        {
-            if (!await roleManager.RoleExistsAsync(role))
-                await roleManager.CreateAsync(new IdentityRole(role));
-        }
-    ;
-        if (!context.Users.Any())
-        {
-            var userManager = service.GetRequiredService<UserManager<User>>();
-            string firstName = "Ahcene"; // its just for development
-            string email = "ahcen@gmail.com";
-            string password = "Ahcen.123";
-            if (await userManager.FindByEmailAsync(email) == null)
-            {
-                var user = new User
-                {
-                    FirstName = firstName,
-                    UserName = email,
-                    Email = email
-                };
-                try
-                {
-                    await userManager.CreateAsync(user, password);
-                    await userManager.AddToRoleAsync(user, "SuperAdmin");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error creating user: {ex.Message}");
-                }
-            }
-        }
-    }
-};
 
 app.UseHttpsRedirection();
-app.UseRouting();
+app.UseSecurityHeaders();
+app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
-app.UseCors(allowSpecificOrigins);
 app.UseAuthorization();
-// app.UseStaticFiles(new StaticFileOptions
-// {
-//     FileProvider = new PhysicalFileProvider(
-//         Path.Combine(builder.Environment.ContentRootPath, "Images")),
-//     RequestPath = "/Resources"
-// });
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();                // /openapi/v1.json
+    app.MapScalarApiReference().AllowAnonymous();     // /scalar  (interactive API UI)
+}
 
 app.MapControllers();
 

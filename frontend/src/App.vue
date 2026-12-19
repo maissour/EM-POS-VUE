@@ -1,9 +1,22 @@
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 
-export default defineComponent({})
+import AppLayout from '@/components/layout/AppLayout.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const route = useRoute()
+const auth = useAuthStore()
+
+/** Signed-in users get the sidebar; the sign-in pages and anonymous visitors see the page alone. */
+const withSidebar = computed(
+  () => auth.isAuthenticated && !route.matched.some((record) => record.meta.guestOnly),
+)
 </script>
 
 <template>
-  <router-view></router-view>
+  <AppLayout v-if="withSidebar">
+    <RouterView />
+  </AppLayout>
+  <RouterView v-else />
 </template>
