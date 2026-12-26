@@ -21,6 +21,7 @@
     "@fortawesome/vue-fontawesome": "^3.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@vueuse/core": "^15.1.0",
+    "axios": "^1.23.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "gridvuejs": "^0.2.0",
